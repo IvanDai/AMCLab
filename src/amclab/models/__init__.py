@@ -60,6 +60,11 @@ def list_models(
     return sorted(active_registry.keys())
 
 
+def normalize_model_name(name: str) -> str:
+    """Normalize a model name to its canonical form."""
+    return name.strip().lower().replace("-", "_")
+
+
 def get_model(
     name: str,
     num_classes: int,
@@ -69,17 +74,30 @@ def get_model(
 ) -> nn.Module:
     # Use built-in registry by default.
     active_registry = MODEL_REGISTRY if registry is None else registry
-    key = name.strip().lower().replace("-", "_")
-    if key not in active_registry:
+
+    # Normalize registry keys and detect naming conflicts.
+    normalized_registry = {}
+    for model_name, model_cls in active_registry.items():
+        key = normalize_model_name(model_name)
+        if key in normalized_registry:
+            raise ValueError(
+                f"Duplicate model name after normalization: '{key}'."
+            )
+        normalized_registry[key] = model_cls
+
+    # Normalize the requested model name.
+    key = normalize_model_name(name)
+    if key not in normalized_registry:
         raise ValueError(
             f"Unknown model '{name}'. "
-            f"Available models: {sorted(active_registry.keys())}"
+            f"Available models: {sorted(normalized_registry.keys())}"
         )
-    model_cls = active_registry[key]
+
+    model_cls = normalized_registry[key]
     return model_cls(
         num_classes=num_classes,
         seq_length=seq_length,
-        **kwargs
+        **kwargs,
     )
 
 
